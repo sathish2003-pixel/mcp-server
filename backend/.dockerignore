@@ -1,0 +1,33 @@
+# Virtual environment
+venv/
+.venv/
+env/
+
+# Python cache
+__pycache__/
+*.py[cod]
+*$py.class
+*.pyo
+.pytest_cache/
+
+# IDE
+.vscode/
+.idea/
+
+# Git
+.git/
+.gitignore
+
+# Logs
+logs/
+*.log
+
+# Screenshots (will be created fresh)
+screenshots/
+
+# Local env file (use Docker env vars instead)
+.env.local
+
+# Tests
+tests/
+pytest.ini

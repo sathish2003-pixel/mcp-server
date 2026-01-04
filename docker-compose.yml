@@ -1,0 +1,41 @@
+services:
+  # Backend - FastAPI + MCP + Playwright
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: browser-ai-backend
+    ports:
+      - "8000:8000"
+    environment:
+      - ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY}
+      - MONGO_DB_URI=${MONGO_DB_URI}
+      - MONGO_DB_NAME=${MONGO_DB_NAME:-MCP-CHATBOT}
+      - MCP_SERVER_COMMAND=npx
+      - MCP_SERVER_ARGS=-y,@playwright/mcp@latest
+      - DEBUG=false
+    volumes:
+      - screenshots:/app/screenshots
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/api/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+  # Frontend - React + Nginx
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+      args:
+        - VITE_API_URL=http://localhost:8000/api
+    container_name: browser-ai-frontend
+    ports:
+      - "80:80"
+    depends_on:
+      - backend
+    restart: unless-stopped
+
+volumes:
+  screenshots:
