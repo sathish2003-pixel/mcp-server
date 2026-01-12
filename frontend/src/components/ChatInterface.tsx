@@ -1,18 +1,21 @@
 import React, { useEffect, useState, useCallback } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import { Menu, Moon, Sun, X, AlertCircle, Sparkles, Globe } from 'lucide-react';
+import { Menu, Moon, Sun, X, AlertCircle, Sparkles, Globe, Server } from 'lucide-react';
 import { useChatStore } from '../store/chatStore';
 import { useChat } from '../hooks/useChat';
 import { useSession } from '../hooks/useSession';
 import { MessageList } from './MessageList';
 import { InputBar } from './InputBar';
 import { SessionSidebar } from './SessionSidebar';
+import { ServerManager } from './ServerManager';
+import { ModelSelector } from './ModelSelector';
 
 export const ChatInterface: React.FC = () => {
   const { sessionId: urlSessionId } = useParams<{ sessionId: string }>();
   const navigate = useNavigate();
-  const { darkMode, sidebarOpen, toggleDarkMode, toggleSidebar } = useChatStore();
+  const { darkMode, sidebarOpen, toggleDarkMode, toggleSidebar, streamingMessage, currentTool, selectedModel, setSelectedModel } = useChatStore();
   const [prefillText, setPrefillText] = useState<string | undefined>(undefined);
+  const [serverManagerOpen, setServerManagerOpen] = useState(false);
   const {
     messages,
     currentSessionId,
@@ -154,6 +157,17 @@ export const ChatInterface: React.FC = () => {
             </div>
 
             <div className="flex items-center space-x-2">
+              <ModelSelector
+                selectedModel={selectedModel}
+                onModelChange={setSelectedModel}
+              />
+              <button
+                onClick={() => setServerManagerOpen(true)}
+                className="p-2.5 hover:bg-orange-50 dark:hover:bg-neutral-700 rounded-xl transition-all duration-200"
+                title="Manage MCP Servers"
+              >
+                <Server className="w-5 h-5 text-orange-600 dark:text-orange-400" />
+              </button>
               <button
                 onClick={toggleDarkMode}
                 className="p-2.5 hover:bg-orange-50 dark:hover:bg-neutral-700 rounded-xl transition-all duration-200"
@@ -193,6 +207,8 @@ export const ChatInterface: React.FC = () => {
         <MessageList
           messages={messages}
           isTyping={isTyping}
+          streamingMessage={streamingMessage}
+          currentTool={currentTool}
           onExampleClick={handleExampleClick}
         />
 
@@ -204,6 +220,12 @@ export const ChatInterface: React.FC = () => {
           onPrefillUsed={handlePrefillUsed}
         />
       </div>
+
+      {/* Server Manager Modal */}
+      <ServerManager
+        isOpen={serverManagerOpen}
+        onClose={() => setServerManagerOpen(false)}
+      />
     </div>
   );
 };

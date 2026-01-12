@@ -11,8 +11,10 @@ ENV_FILE = BACKEND_DIR / ".env"
 class Settings(BaseSettings):
     """Application settings loaded from environment variables."""
 
-    # AI Provider
+    # AI Provider API Keys
     anthropic_api_key: str = ""
+    openai_api_key: str = ""
+    google_api_key: str = ""
 
     # Database
     mongo_db_uri: str = ""
@@ -40,7 +42,7 @@ class Settings(BaseSettings):
     # Storage
     screenshot_storage_path: str = "./screenshots"
     max_screenshot_size_mb: int = 5
-    conversation_history_limit: int = 100
+    conversation_history_limit: int = 10  # Aggressive limit to prevent token issues
 
     # Logging
     log_level: str = "info"

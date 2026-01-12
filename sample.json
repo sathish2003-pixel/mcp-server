@@ -1,0 +1,237 @@
+{
+  "website_analysis": {
+    "basic_info": {
+      "url": "https://skillrank.io/",
+      "title": "SkillRank - Home",
+      "language": "en",
+      "charset": "UTF-8",
+      "viewport": "width=device-width, initial-scale=1.0",
+      "favicon": "https://skillrank.io/assets/images/favicon-32x32.png",
+      "screenshot": "skillrank-analysis.png"
+    },
+    "seo_meta": {
+      "description": null,
+      "keywords": null,
+      "og_title": null,
+      "og_description": null,
+      "og_image": null,
+      "twitter_card": null,
+      "canonical_url": null,
+      "robots": null,
+      "author": null,
+      "generator": null
+    },
+    "company_overview": {
+      "name": "SkillRank",
+      "tagline": "Modernizing Government: AI-Powered Digital Solution",
+      "description": "SkillRank is a technology consulting firm that specializes in government technology (GovTech) solutions, offering services such as AI-powered platforms, cloud infrastructure, and cybersecurity to modernize public sector operations and enhance citizen services.",
+      "mission": "We empower organizations with comprehensive technology solutions that bridge public sector needs and commercial innovation.",
+      "established": "2025",
+      "location": "Delaware, USA"
+    },
+    "contact_information": {
+      "headquarters": "Delaware, USA",
+      "phone": "(678) 860-3196",
+      "email": "engage@skillrank.io",
+      "website": "https://skillrank.io",
+      "careers": "https://careers.skillrank.io/",
+      "linkedin": "https://www.linkedin.com/company/skill-rank/"
+    },
+    "services": [
+      {
+        "name": "Government Technology Services",
+        "url": "/Services/government-tech",
+        "description": "We modernize government services through digital solutions that improve citizen experience and efficiency while maintaining security and compliance.",
+        "icon": "Business Intelligence"
+      },
+      {
+        "name": "Cloud and Infrastructure Solutions",
+        "url": "/Services/cloud-infrastructure", 
+        "description": "We modernize your infrastructure with cloud-first, scalable solutions. Our managed cloud environments optimize performance while reducing costs.",
+        "icon": "Cloud"
+      },
+      {
+        "name": "Cyber Security",
+        "url": "/Services/cybersecurity",
+        "description": "We safeguard your digital assets with robust security solutions, ensuring compliance while protecting against emerging threats.",
+        "icon": "Cyber"
+      },
+      {
+        "name": "Custom Software Development",
+        "url": "/Services/custom-software",
+        "description": "We build custom software solutions that solve your unique challenges, delivering user-friendly applications that streamline operations and drive efficiency.",
+        "icon": "Software"
+      },
+      {
+        "name": "Business Intelligence",
+        "url": "/Services/business-intelligence",
+        "description": "We transform data into actionable insights through custom analytics and dashboards, helping you uncover business opportunities and make data-driven decisions",
+        "icon": "AI"
+      },
+      {
+        "name": "Generative AI & Artificial Intelligence",
+        "url": "/Services/generative-ai",
+        "description": "We implement cutting-edge AI solutions to automate processes and enhance decision-making. Our technologies create new opportunities for innovation and business growth.",
+        "icon": "AI"
+      },
+      {
+        "name": "Incubation Lab",
+        "url": "/Services/incubation-lab",
+        "description": "You perfect the vision, we shape the execution. Transforming your innovative ideas into reality."
+      }
+    ],
+    "solutions": [
+      {
+        "name": "CivicSight",
+        "url": "./Solutions/civic-sight",
+        "title": "CivicSight: AI-Powered MPUD Document Generation",
+        "description": "CivicSight transforms MPUD document creation with AI-powered intelligence. Our adaptive platform combines smart questioning with comprehensive jurisdictional knowledge, enabling planners to efficiently generate compliant master planned unit development documentation.",
+        "category": "AI-Powered Government Solutions"
+      },
+      {
+        "name": "SkillTest",
+        "url": "https://skilltest.skillrank.io/",
+        "title": "SkillTest: Re-Imagining Technical Assessment",
+        "description": "SkillTest delivers precision in technical hiring through our advanced developer assessment platform. Combining expert-designed evaluations with customizable testing capabilities and in-depth analytics, we help you confidently identify and secure top technical talent for your team.",
+        "category": "Technical Assessment Platform"
+      },
+      {
+        "name": "ServiceSight",
+        "url": "./Solutions/service-sight",
+        "category": "Government Solutions"
+      }
+    ],
+    "partnerships": [
+      {
+        "name": "Accela",
+        "logo": "https://skillrank.io/assets/images/accela-technology-partner_Select.png",
+        "type": "Technology Alliance Partnership",
+        "note": "SkillRank Joins Accela's Technology Alliance Partnership to Strengthen GovTech Ecosystem"
+      },
+      {
+        "name": "Amazon Web Services (AWS)",
+        "logo": "https://skillrank.io/assets/images/icons8-aws-logo-500.png",
+        "type": "Cloud Partner"
+      },
+      {
+        "name": "Microsoft Azure",
+        "logo": "https://skillrank.io/assets/images/azure.png",
+        "type": "Cloud Partner"
+      },
+      {
+        "name": "Google Cloud",
+        "logo": "https://skillrank.io/assets/images/icons8-google-cloud-500.png",
+        "type": "Cloud Partner"
+      }
+    ],
+    "key_features": {
+      "incubation_lab": {
+        "zero_to_one_journey": "Pioneering innovation pathways to transform ideas into ground-breaking solutions",
+        "rd_excellence": "While you focus on core services, we drive your future through cutting-edge research and development",
+        "growth_potential": "20X Growth Potential - You focus on 70% core services, We drive 30% future innovation"
+      }
+    },
+    "navigation": {
+      "main_menu": [
+        {"name": "Home", "url": "https://skillrank.io/"},
+        {"name": "Services", "url": "#", "type": "dropdown"},
+        {"name": "Solutions", "url": "#", "type": "dropdown"},
+        {"name": "About Us", "url": "/about"},
+        {"name": "Careers", "url": "https://careers.skillrank.io/"},
+        {"name": "Contact Us", "url": "/contact-us"}
+      ],
+      "footer_links": {
+        "company": [
+          {"name": "Home", "url": "https://skillrank.io/"},
+          {"name": "About Us", "url": "/about"},
+          {"name": "Career", "url": "https://careers.skillrank.io/"},
+          {"name": "Contact Us", "url": "/contact-us"},
+          {"name": "Privacy Policy", "url": "/privacy-policy"},
+          {"name": "SMS Consent", "url": "/sms-consent"}
+        ]
+      }
+    },
+    "contact_form": {
+      "action": "https://skillrank.io/",
+      "method": "get",
+      "fields": [
+        {"name": "full_name", "type": "text", "placeholder": "Full Name", "required": true},
+        {"name": "email", "type": "email", "placeholder": "Email Address", "required": true},
+        {"name": "message", "type": "textarea", "placeholder": "Message (optional)", "required": false}
+      ]
+    },
+    "technical_details": {
+      "css_frameworks": [
+        "Tailwind CSS",
+        "Custom CSS"
+      ],
+      "fonts": [
+        "Google Fonts - Roboto (300,400,500,700)",
+        "Google Fonts - Poppins (400,500,600,700)"
+      ],
+      "css_files": [
+        "https://skillrank.io/css/tailwind.css",
+        "https://skillrank.io/css/style.css",
+        "https://skillrank.io/style.css"
+      ],
+      "javascript_files": [
+        "https://skillrank.io/cdn-script.js"
+      ],
+      "console_warnings": [
+        "cdn.tailwindcss.com should not be used in production",
+        "ReferenceError: lucide is not defined"
+      ]
+    },
+    "content_structure": {
+      "hero_section": {
+        "title": "Modernizing Government: AI-Powered Digital Solution",
+        "subtitle": "Empowering Innovation with Cutting-Edge Technology",
+        "description": "At SkillRank, we harness the power of modern technology to build scalable, high-performance solutions. From AI-driven applications to cloud-native architectures, our robust tech stack ensures innovation, efficiency, and growth. Our digital solutions empower governments to deliver exceptional public services, streamline operations, and drive transformation in governance.",
+        "cta_buttons": ["Discover Solutions", "Explore Services"]
+      },
+      "main_sections": [
+        "What We Offer",
+        "Solutions Showcase", 
+        "Incubation Lab",
+        "Our Partners",
+        "Who We Are",
+        "Contact Form"
+      ]
+    },
+    "images_catalog": [
+      {"src": "https://skillrank.io/assets/images/black_logo.svg", "alt": "Skill Rank Logo", "type": "logo"},
+      {"src": "https://skillrank.io/assets/images/logo.png", "alt": "Skill Rank Logo", "type": "logo"},
+      {"src": "https://skillrank.io/assets/images/heosection_infographics.svg", "alt": "AI-Powered Digital Solution", "type": "hero"},
+      {"src": "https://skillrank.io/assets/images/digital-transformation.png", "alt": "AI-Powered Digital Solution", "type": "hero"},
+      {"src": "https://skillrank.io/assets/images/civicsight.png", "alt": "Developer Assessment Platform", "type": "solution"},
+      {"src": "https://skillrank.io/assets/images/Skilltest.png", "alt": "Developer Assessment Platform", "type": "solution"}
+    ],
+    "business_model": {
+      "target_market": "Government Technology (GovTech)",
+      "primary_focus": "Public Sector Digital Transformation",
+      "secondary_focus": "Enterprise Software Development",
+      "specializations": [
+        "AI-Powered Government Solutions",
+        "Cloud Infrastructure Modernization", 
+        "Cybersecurity Compliance",
+        "Custom Software Development",
+        "Business Intelligence & Analytics",
+        "Generative AI Implementation"
+      ]
+    },
+    "competitive_advantages": [
+      "AI-Powered Document Generation (CivicSight)",
+      "Technical Assessment Platform (SkillTest)",
+      "Government Compliance Expertise",
+      "Multi-Cloud Partnership Strategy",
+      "Incubation Lab for Innovation",
+      "Accela Technology Alliance Partnership"
+    ],
+    "analysis_metadata": {
+      "analyzed_on": "2026-01-04",
+      "analysis_tools": ["Playwright Browser Automation", "MCP Server"],
+      "data_completeness": "Comprehensive - Full page analysis including SEO, content, technical, and business intelligence",
+      "notes": "Website uses modern web technologies with government-focused solutions. Missing some SEO meta tags for optimization."
+    }
+  }
+}

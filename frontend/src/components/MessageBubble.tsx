@@ -3,16 +3,19 @@ import ReactMarkdown from 'react-markdown';
 import { User, Bot, AlertCircle, Sparkles } from 'lucide-react';
 import type { Message } from '../types';
 import { ScreenshotViewer } from './ScreenshotViewer';
+import { QuickActions } from './QuickActions';
 
 interface MessageBubbleProps {
   message: Message;
+  onActionClick?: (action: string) => void;
 }
 
-export const MessageBubble: React.FC<MessageBubbleProps> = ({ message }) => {
+export const MessageBubble: React.FC<MessageBubbleProps> = ({ message, onActionClick }) => {
   const isUser = message.role === 'user';
   const isSystem = message.role === 'system';
   const hasError = message.metadata?.error;
   const screenshots = message.metadata?.screenshots || [];
+  const isAssistant = message.role === 'assistant';
 
   return (
     <div
@@ -105,6 +108,11 @@ export const MessageBubble: React.FC<MessageBubbleProps> = ({ message }) => {
             <div className="mt-3 pt-3 border-t border-gray-100 dark:border-neutral-700">
               <ScreenshotViewer screenshotIds={screenshots} />
             </div>
+          )}
+
+          {/* Quick Actions for assistant messages */}
+          {isAssistant && onActionClick && !hasError && (
+            <QuickActions content={message.content} onActionClick={onActionClick} />
           )}
 
           {/* Timestamp */}

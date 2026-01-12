@@ -61,7 +61,8 @@ class ChatHandler:
             session_id=session.id,
             user_message=request.message,
             current_url=session.current_url,
-            page_title=session.page_title
+            page_title=session.page_title,
+            model=request.model
         ):
             if chunk["type"] == "screenshot":
                 # Save screenshot and get ID
@@ -156,7 +157,8 @@ class ChatHandler:
             session_id=session.id,
             user_message=request.message,
             current_url=session.current_url,
-            page_title=session.page_title
+            page_title=session.page_title,
+            model=request.model
         )
 
         # Save screenshots

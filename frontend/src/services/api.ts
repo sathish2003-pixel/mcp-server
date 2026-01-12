@@ -51,14 +51,14 @@ class ApiService {
   }
 
   // Chat endpoints
-  async sendMessage(request: ChatRequest): Promise<ChatResponse> {
+  async sendMessage(request: ChatRequest & { model?: string }): Promise<ChatResponse> {
     return this.request('/chat/message', {
       method: 'POST',
       body: JSON.stringify(request),
     });
   }
 
-  async *sendMessageStream(request: ChatRequest): AsyncGenerator<StreamChunk> {
+  async *sendMessageStream(request: ChatRequest & { model?: string }): AsyncGenerator<StreamChunk> {
     const url = `${API_BASE_URL}/chat/message/stream`;
     const response = await fetch(url, {
       method: 'POST',
@@ -147,6 +147,19 @@ class ApiService {
     const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
     const host = window.location.host;
     return `${protocol}//${host}/api/ws/${this.userId}`;
+  }
+
+  // MCP Server management
+  async getMCPServers(): Promise<any> {
+    return this.request('/mcp/servers');
+  }
+
+  async enableMCPServer(serverId: string): Promise<{ status: string; server_id: string }> {
+    return this.request(`/mcp/servers/${serverId}/enable`, { method: 'POST' });
+  }
+
+  async disableMCPServer(serverId: string): Promise<{ status: string; server_id: string }> {
+    return this.request(`/mcp/servers/${serverId}/disable`, { method: 'POST' });
   }
 
   getUserId(): string {

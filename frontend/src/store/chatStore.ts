@@ -1,6 +1,20 @@
 import { create } from 'zustand';
 import type { Message, Session } from '../types';
 
+export type AIModel =
+  // Claude
+  | 'claude-sonnet-4-20250514'
+  | 'claude-opus-4-20250514'
+  // OpenAI
+  | 'gpt-4o'
+  | 'gpt-4o-mini'
+  | 'gpt-4-turbo'
+  | 'gpt-3.5-turbo'
+  // Google
+  | 'gemini-2.0-flash-exp'
+  | 'gemini-1.5-pro'
+  | 'gemini-1.5-flash';
+
 // Get initial dark mode from localStorage or system preference
 const getInitialDarkMode = (): boolean => {
   const stored = localStorage.getItem('darkMode');
@@ -8,6 +22,20 @@ const getInitialDarkMode = (): boolean => {
     return stored === 'true';
   }
   return window.matchMedia('(prefers-color-scheme: dark)').matches;
+};
+
+// Get initial model from localStorage or default to Sonnet 4
+const getInitialModel = (): AIModel => {
+  const stored = localStorage.getItem('aiModel');
+  const validModels = [
+    'claude-sonnet-4-20250514', 'claude-opus-4-20250514',
+    'gpt-4o', 'gpt-4o-mini', 'gpt-4-turbo', 'gpt-3.5-turbo',
+    'gemini-2.0-flash-exp', 'gemini-1.5-pro', 'gemini-1.5-flash'
+  ];
+  if (stored && validModels.includes(stored)) {
+    return stored as AIModel;
+  }
+  return 'claude-sonnet-4-20250514';
 };
 
 // Apply dark mode class immediately on load
@@ -27,6 +55,9 @@ interface ChatState {
   error: string | null;
   darkMode: boolean;
   sidebarOpen: boolean;
+  streamingMessage: Message | null;
+  currentTool: { name: string; params: Record<string, any> } | null;
+  selectedModel: AIModel;
 
   // Actions
   addMessage: (message: Message) => void;
@@ -40,6 +71,10 @@ interface ChatState {
   setError: (error: string | null) => void;
   toggleDarkMode: () => void;
   toggleSidebar: () => void;
+  setStreamingMessage: (message: Message | null) => void;
+  updateStreamingMessage: (content: string) => void;
+  setCurrentTool: (tool: { name: string; params: Record<string, any> } | null) => void;
+  setSelectedModel: (model: AIModel) => void;
 }
 
 export const useChatStore = create<ChatState>((set) => ({
@@ -51,6 +86,9 @@ export const useChatStore = create<ChatState>((set) => ({
   error: null,
   darkMode: initialDarkMode,
   sidebarOpen: true,
+  streamingMessage: null,
+  currentTool: null,
+  selectedModel: getInitialModel(),
 
   addMessage: (message) =>
     set((state) => ({ messages: [...state.messages, message] })),
@@ -72,6 +110,29 @@ export const useChatStore = create<ChatState>((set) => ({
 
   setError: (error) => set({ error }),
 
+  setStreamingMessage: (message) => set({ streamingMessage: message }),
+
+  updateStreamingMessage: (content) =>
+    set((state) => {
+      if (!state.streamingMessage) {
+        const newMessage: Message = {
+          id: 'streaming-' + Date.now(),
+          role: 'assistant',
+          content,
+          timestamp: new Date().toISOString(),
+        };
+        return { streamingMessage: newMessage };
+      }
+      return {
+        streamingMessage: {
+          ...state.streamingMessage,
+          content: state.streamingMessage.content + content,
+        },
+      };
+    }),
+
+  setCurrentTool: (tool) => set({ currentTool: tool }),
+
   toggleDarkMode: () =>
     set((state) => {
       const newDarkMode = !state.darkMode;
@@ -87,4 +148,10 @@ export const useChatStore = create<ChatState>((set) => ({
     }),
 
   toggleSidebar: () => set((state) => ({ sidebarOpen: !state.sidebarOpen })),
+
+  setSelectedModel: (model) => {
+    // Persist to localStorage
+    localStorage.setItem('aiModel', model);
+    set({ selectedModel: model });
+  },
 }));

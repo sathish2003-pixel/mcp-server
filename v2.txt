@@ -1,0 +1,370 @@
+from fastapi import HTTPException
+import logging
+import os
+from app.connection.establish_db_connection import get_mongo_db
+from app.core.Settings import settings
+from app.knowledge.redis_kg import getRedisKnowledge
+from app.utils.kg_build.import_codebase import get_latest_commit_hash
+
+class KnowlegeUpdate:
+    
+    def __init__(self, project_id, user_id=None):
+        self.project_id = project_id
+        self.mongo_handler  = get_mongo_db(
+            db_name=settings.MONGO_DB_NAME,
+            collection_name='project_repositories',
+            user_id=user_id
+        )
+        
+    async def validate_github_access(self, git_url, branch_name, github_token=None):
+        """
+        Validates GitHub access before attempting to get the latest commit hash.
+        Checks for rate limits and other common API restrictions.
+
+        Args:
+            git_url: GitHub repository URL
+            branch_name: Name of the branch to check
+            github_token: Optional GitHub authentication token
+
+        Returns:
+            tuple: (is_valid, error_message)
+                is_valid: Boolean indicating if GitHub can be accessed
+                error_message: String with error details if is_valid is False, None otherwise
+        """
+        try:
+            # Extract owner and repo from the git URL
+            if not git_url.startswith("https://github.com/"):
+                return True, None  # Skip validation for non-GitHub URLs
+
+            repo_path = git_url.replace("https://github.com/", "").replace(".git", "")
+            parts = repo_path.split('/')
+            if len(parts) < 2:
+                return False, "Invalid GitHub URL format"
+
+            owner, repo = parts[0], parts[1]
+
+            # Check rate limits first using requests
+            import requests
+
+            headers = {}
+            if github_token:
+                headers["Authorization"] = f"token {github_token}"
+
+            # Check rate limit endpoint
+            rate_limit_url = "https://api.github.com/rate_limit"
+            response = requests.get(rate_limit_url, headers=headers, timeout=5)
+
+            # If already rate limited, detect it right away
+            if response.status_code == 403 and "rate limit exceeded" in response.text.lower():
+                return False, "GitHub API rate limit exceeded"
+
+            # Check remaining rate limit if response is OK
+            if response.status_code == 200:
+                data = response.json()
+                core_remaining = data.get("resources", {}).get("core", {}).get("remaining", 0)
+
+                if core_remaining < 5:  # Keep some buffer
+                    return False, "GitHub API rate limit nearly exceeded"
+
+            # Make a lightweight check to the repo
+            repo_url = f"https://api.github.com/repos/{owner}/{repo}"
+            response = requests.head(repo_url, headers=headers, timeout=5)
+
+            if response.status_code == 404:
+                return False, "Repository not found"
+            elif response.status_code == 403:
+                if "rate limit exceeded" in response.headers.get("X-RateLimit-Resource", "").lower():
+                    return False, "GitHub API rate limit exceeded"
+                return False, "Access forbidden"
+            elif response.status_code == 401:
+                return False, "Authentication failed"
+            elif response.status_code >= 400:
+                return False, f"GitHub API error: HTTP {response.status_code}"
+
+            return True, None
+
+        except requests.Timeout:
+            return False, "GitHub API request timed out"
+        except requests.ConnectionError:
+            return False, "Network connection error"
+        except Exception as e:
+            return False, f"GitHub validation error: {str(e)}"
+    
+    async def update_sync(self, build_id, rebuild_msg='', strict=False):
+        self.build_id = build_id
+
+        filter = {
+            "project_id": self.project_id,
+            "repositories.branches.builds.build_id": self.build_id
+        }
+
+        if strict:
+            update = {
+                "repositories.$[repo].branches.$[branch].upstream": True,
+                "repositories.$[repo].branches.$[branch].builds.kg_creation_status": 3,
+                "repositories.$[repo].branches.$[branch].rebuild_msg": rebuild_msg
+            }
+            logging.info(f"Marking build {build_id} for rebuild: {rebuild_msg}")
+        else:
+            update = {
+                "repositories.$[repo].branches.$[branch].upstream": True,
+            }
+            logging.info(f"Marking build {build_id} as upstream")
+
+        array_filters = [
+            {"repo.branches.builds.build_id": self.build_id},
+            {"branch.builds.build_id": self.build_id}
+        ]
+
+        result = await self.mongo_handler.update_with_nested_object_and_filters(
+            filter=filter,
+            update=update,
+            array_filters=array_filters
+        )
+            
+    async def detect_sync(self, user_id):
+        """
+        Detect sync status with token rotation and graceful degradation.
+        Never blocks workers - skips GitHub checks when rate limited.
+        """
+        print(f"\n{'='*60}")
+        print(f"SYNC DETECTION STARTED - Project: {self.project_id}")
+        print(f"{'='*60}")
+
+        from app.utils.github_token_manager import get_github_token_manager
+        import asyncio
+
+        cwd = os.getcwd() #used to get current cwd to revert it back to this dir later
+
+        print(f"\n[STEP 1] Fetching project data from MongoDB...")
+        _result = await self.mongo_handler.get_one(
+            filter={
+                'project_id': int(self.project_id),
+            },
+            db=self.mongo_handler.db
+        )
+
+        if not _result:
+            logging.error(f"No repository found for project_id: {self.project_id}")
+            raise HTTPException(status_code=404, detail="No repository is found")
+
+        repositories = _result.get('repositories', [])
+        repositories = [repo for repo in repositories if repo.get('associated') is True]
+        print(f"✓ Found {len(repositories)} associated repositories")
+
+        # Get token manager for intelligent token selection
+        token_manager = get_github_token_manager()
+        github_checks_skipped = 0
+        github_checks_successful = 0
+
+        print(f"\n[STEP 2] Processing repositories...")
+        for repo_index, repo in enumerate(repositories):
+            repo_name = repo.get('repository_name', '')
+            git_url = repo.get('git_url')
+            repo_type = repo.get('repo_type')
+            print(f"\n  → Repository {repo_index + 1}/{len(repositories)}: {repo_name} ({repo_type})")
+
+            for branch_index, branch in enumerate(repo.get('branches', [])):
+                try:
+                    branch_name = branch.get('name')
+                    build_id = repositories[repo_index]['branches'][branch_index]['builds'].get('build_id')
+                    kg_status = repositories[repo_index]['branches'][branch_index]['builds']['kg_creation_status']
+
+                    print(f"    ├─ Branch: {branch_name} | Build: {build_id} | Status: {kg_status}")
+
+                    # Skip if kg_creation_status is in terminal state
+                    if kg_status in [-1, 3]:
+                        print(f"    └─ ⊘ Skipped (terminal state)")
+                        logging.info(f"Skipped sync detection for {repo_name}/{branch_name} - status: {kg_status}")
+                        continue
+
+                    # Skip Redis/knowledge checks if build is still in progress (status 0 or 1)
+                    # Only check Redis for completed builds (status 2) since Redis is saved on completion
+                    if kg_status in [0, 1]:
+                        print(f"    └─ ⊘ Skipped (build in progress)")
+                        logging.info(f"Skipping sync detection for {repo_name}/{branch_name} - build in progress")
+                        continue
+
+                    print(f"    └─ ✓ Completed build - validating...")
+
+                    # Check if repo_path exists (only for completed builds)
+                    repo_path = branch.get('builds', {}).get('path')
+                    rebuild_needed = False
+                    rebuild_msg = ""
+
+                    print(f"\n       [STEP 3] Validating knowledge artifacts...")
+                    if repo_path:
+                        # First check if the repository directory itself exists
+                        if not os.path.exists(repo_path):
+                            rebuild_needed = True
+                            rebuild_msg = f"Repository directory not found"
+                            print(f"       ✗ Repository directory missing")
+                        else:
+                            # Check filesystem knowledge structures first (authoritative source)
+                            knowledge_path = os.path.join(repo_path, '.knowledge')
+                            vector_db_path = os.path.join(knowledge_path, '.vector_db')
+                            filesystem_valid = os.path.exists(knowledge_path) and os.path.exists(vector_db_path)
+
+                            if not os.path.exists(knowledge_path):
+                                rebuild_needed = True
+                                rebuild_msg = ".knowledge folder not found"
+                                print(f"       ✗ .knowledge folder missing")
+                            elif not os.path.exists(vector_db_path):
+                                rebuild_needed = True
+                                rebuild_msg = ".vector_db folder not found"
+                                print(f"       ✗ .vector_db folder missing")
+                            else:
+                                print(f"       ✓ Filesystem artifacts valid")
+
+                            # Check Redis knowledge only if filesystem is valid
+                            if filesystem_valid:
+                                try:
+                                    redis_kg = getRedisKnowledge(id=[build_id])
+
+                                    if redis_kg is False:
+                                        # Filesystem exists but Redis is missing - this is recoverable
+                                        print(f"       ⚠ Redis cache missing (filesystem valid - no rebuild needed)")
+                                        logging.warning(f"Redis cache missing for {repo_name}/{branch_name} but filesystem valid")
+                                    else:
+                                        print(f"       ✓ Redis cache found")
+
+                                except Exception as redis_error:
+                                    print(f"       ⚠ Redis check failed (continuing with filesystem)")
+                                    logging.warning(f"Redis check failed for {repo_name}/{branch_name}: {str(redis_error)}")
+                    else:
+                        rebuild_msg = "No repository path configured"
+                        print(f"       ✗ No repository path")
+
+                    # Add rebuild flag if needed
+                    if rebuild_needed:
+                        print(f"       → Triggering rebuild: {rebuild_msg}")
+                        logging.warning(f"Rebuild needed for {repo_name}/{branch_name}: {rebuild_msg}")
+                        await self.update_sync(build_id, rebuild_msg, strict=True)
+                        continue  # Skip upstream check if rebuild is needed
+
+                    # ==== TOKEN ROTATION LOGIC ====
+                    print(f"\n       [STEP 4] Checking upstream sync...")
+                    token_info = token_manager.get_best_available_token(min_remaining=5)
+
+                    if not token_info:
+                        print(f"       ⊘ All tokens rate limited - skipping")
+                        logging.warning(f"All GitHub tokens rate limited - skipping {repo_name}/{branch_name}")
+                        github_checks_skipped += 1
+                        continue
+
+                    token_name, github_token, remaining = token_info
+                    print(f"       ✓ Using token: {token_name} ({remaining} requests remaining)")
+
+                    # Get user's private token if needed
+                    user_github_token = None
+                    if repo_type == 'private':
+                        user_github = get_mongo_db(
+                            db_name=settings.MONGO_DB_NAME,
+                            collection_name='users_github',
+                            user_id = user_id
+                        )
+                        try:
+                            build_user_id = branch.get('builds', {}).get('user_id')
+                            user_data = await user_github.git_get_by_user_id(build_user_id)
+                            if user_data:
+                                user_github_token = user_data["access_token"]
+                        except Exception as e:
+                            logging.warning(f"Failed to fetch user's GitHub token: {str(e)}")
+
+                    # Use private token for private repos, rotated token for public repos
+                    selected_token = user_github_token if repo_type == 'private' else github_token
+
+                    try:
+                        # Safety check: ensure repo_path exists before chdir
+                        if not os.path.exists(repo_path):
+                            continue
+
+                        os.chdir(repo_path)
+
+                        # Get local commits
+                        command = f"git log {branch_name} --format=%H"
+                        git_result = os.popen(command).read().strip()
+                        local_commits = git_result.split('\n') if git_result else []
+
+                        # Validate GitHub access
+                        is_valid, error_message = await self.validate_github_access(
+                            git_url=git_url,
+                            branch_name=branch_name,
+                            github_token=selected_token
+                        )
+
+                        if not is_valid:
+                            print(f"       ⚠ GitHub validation failed: {error_message}")
+                            logging.warning(f"GitHub validation failed for {repo_name}/{branch_name}: {error_message}")
+                            github_checks_skipped += 1
+                            continue
+
+                        # Fetch remote commit with timeout
+                        try:
+                            remote_latest_commit = await asyncio.wait_for(
+                                asyncio.to_thread(
+                                    get_latest_commit_hash,
+                                    git_url=git_url,
+                                    branch_name=branch['name'],
+                                    github_token=selected_token
+                                ),
+                                timeout=30
+                            )
+
+                            if remote_latest_commit and local_commits:
+                                is_up_to_date = remote_latest_commit in local_commits
+                                if not is_up_to_date and build_id:
+                                    print(f"       ⚡ Out of sync detected - triggering update")
+                                    logging.info(f"Sync detected for {repo_name}/{branch_name}")
+                                    await self.update_sync(build_id)
+                                else:
+                                    print(f"       ✓ Branch up to date")
+
+                            github_checks_successful += 1
+
+                        except asyncio.TimeoutError:
+                            print(f"       ⚠ Timeout fetching remote commit")
+                            logging.error(f"Timeout for {git_url}/{branch_name}")
+                            github_checks_skipped += 1
+                            continue
+
+                        except Exception as e:
+                            error_msg = str(e).lower()
+                            if any(keyword in error_msg for keyword in ['rate limit', 'forbidden', '403']):
+                                print(f"       ⚠ Rate limit hit")
+                                logging.warning(f"Rate limit for {git_url}")
+                                github_checks_skipped += 1
+                            else:
+                                print(f"       ✗ Error: {str(e)}")
+                                logging.error(f"Error checking {git_url}/{branch_name}: {str(e)}")
+                            continue
+
+                    except Exception as e:
+                        logging.error(f"Git operations error for {git_url}/{branch_name}: {str(e)}")
+                        continue
+
+                    finally:
+                        os.chdir(cwd)
+
+                except Exception as e:
+                    logging.error(f"Unexpected error processing {repo_name}/{branch_name}: {str(e)}")
+                    continue
+
+        # Log summary
+        print(f"\n{'='*60}")
+        print(f"SYNC DETECTION COMPLETED")
+        print(f"{'='*60}")
+        print(f"✓ Successful checks: {github_checks_successful}")
+        print(f"⊘ Skipped checks: {github_checks_skipped}")
+        print(f"📦 Total repositories: {len(repositories)}")
+        print(f"{'='*60}\n")
+
+        logging.info(f"Sync detection complete: {github_checks_successful} successful, {github_checks_skipped} skipped")
+
+        return {
+            "status": "completed",
+            "checks_successful": github_checks_successful,
+            "checks_skipped": github_checks_skipped,
+            "total_repositories": len(repositories)
+        }
+                    

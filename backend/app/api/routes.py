@@ -6,11 +6,13 @@ import json
 from ..models.message import ChatRequest, ChatResponse
 from ..models.session import Session, SessionCreate, SessionInfo, SessionMessage
 from ..models.tool_call import ToolDefinition
+from ..models.token_usage import TokenUsage, TokenUsageStats
 from ..handlers.chat_handler import chat_handler
 from ..handlers.websocket_handler import ws_handler
 from ..services.session_manager import session_manager
 from ..services.mcp_client import mcp_client
 from ..services.screenshot_handler import screenshot_handler
+from ..services.token_tracker import token_tracker
 from .dependencies import get_user_id
 
 router = APIRouter()
@@ -71,7 +73,19 @@ async def get_chat_history(session_id: str):
 async def clear_chat_history(session_id: str):
     """Clear conversation history for a session."""
     await chat_handler.clear_history(session_id)
+    # Also clear AI agent's in-memory history
+    from ..services.ai_agent import ai_agent
+    ai_agent.clear_history(session_id)
     return {"status": "cleared", "session_id": session_id}
+
+
+@router.post("/chat/clear-all-history")
+async def clear_all_history():
+    """Clear all conversation histories (emergency use)."""
+    from ..services.ai_agent import ai_agent
+    # Clear all in-memory histories
+    ai_agent._conversation_histories.clear()
+    return {"status": "all_histories_cleared", "message": "All conversation histories have been cleared"}
 
 
 # Session endpoints
@@ -172,6 +186,88 @@ async def get_screenshot(screenshot_id: str):
         )
     except Exception:
         return {"data": data}
+
+
+# MCP Server management endpoints
+@router.get("/mcp/servers")
+async def get_mcp_servers():
+    """Get information about all configured MCP servers."""
+    try:
+        server_info = mcp_client.get_server_info()
+        return {
+            "servers": server_info,
+            "total_servers": len(server_info),
+            "enabled_servers": sum(1 for s in server_info.values() if s["enabled"]),
+            "connected_servers": sum(1 for s in server_info.values() if s["connected"])
+        }
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@router.post("/mcp/servers/{server_id}/enable")
+async def enable_mcp_server(server_id: str):
+    """Enable and connect to an MCP server."""
+    try:
+        success = await mcp_client.enable_server(server_id)
+        if not success:
+            raise HTTPException(status_code=404, detail=f"Server '{server_id}' not found or failed to enable")
+        return {"status": "enabled", "server_id": server_id}
+    except HTTPException:
+        raise
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@router.post("/mcp/servers/{server_id}/disable")
+async def disable_mcp_server(server_id: str):
+    """Disable and disconnect from an MCP server."""
+    try:
+        success = await mcp_client.disable_server(server_id)
+        if not success:
+            raise HTTPException(status_code=404, detail=f"Server '{server_id}' not found")
+        return {"status": "disabled", "server_id": server_id}
+    except HTTPException:
+        raise
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+# Token usage statistics endpoints
+@router.get("/tokens/session/{session_id}/stats", response_model=TokenUsageStats)
+async def get_session_token_stats(session_id: str):
+    """Get aggregated token usage statistics for a session."""
+    try:
+        stats = await token_tracker.get_session_stats(session_id)
+        if not stats:
+            raise HTTPException(status_code=404, detail="No token usage data found for this session")
+        return stats
+    except HTTPException:
+        raise
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@router.get("/tokens/session/{session_id}/history", response_model=List[TokenUsage])
+async def get_session_token_history(
+    session_id: str,
+    limit: int = 100
+):
+    """Get token usage history for a session."""
+    try:
+        history = await token_tracker.get_session_history(session_id, limit)
+        return history
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@router.get("/tokens/stats/all", response_model=List[TokenUsageStats])
+async def get_all_sessions_token_stats():
+    """Get aggregated token usage statistics for all sessions."""
+    try:
+        stats = await token_tracker.get_all_sessions_stats()
+        return stats
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
 
 
 # WebSocket endpoint

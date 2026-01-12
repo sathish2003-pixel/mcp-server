@@ -7,16 +7,24 @@ import { Globe, MousePointer, Camera, FileText, Sparkles } from 'lucide-react';
 interface MessageListProps {
   messages: Message[];
   isTyping: boolean;
+  streamingMessage?: Message | null;
+  currentTool?: { name: string; params: Record<string, any> } | null;
   onExampleClick?: (text: string) => void;
 }
 
-export const MessageList: React.FC<MessageListProps> = ({ messages, isTyping, onExampleClick }) => {
+export const MessageList: React.FC<MessageListProps> = ({
+  messages,
+  isTyping,
+  streamingMessage,
+  currentTool,
+  onExampleClick,
+}) => {
   const bottomRef = useRef<HTMLDivElement>(null);
 
   // Auto-scroll to bottom when new messages arrive
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
-  }, [messages, isTyping]);
+  }, [messages, isTyping, streamingMessage]);
 
   const handleExampleClick = (text: string) => {
     if (onExampleClick) {
@@ -88,9 +96,26 @@ export const MessageList: React.FC<MessageListProps> = ({ messages, isTyping, on
         <div className="p-6">
           <div className="max-w-4xl mx-auto">
             {messages.map((message) => (
-              <MessageBubble key={message.id} message={message} />
+              <MessageBubble
+                key={message.id}
+                message={message}
+                onActionClick={onExampleClick}
+              />
             ))}
-            {isTyping && <TypingIndicator />}
+            {streamingMessage && (
+              <MessageBubble
+                key={streamingMessage.id}
+                message={streamingMessage}
+                onActionClick={onExampleClick}
+              />
+            )}
+            {(isTyping || currentTool) && (
+              <TypingIndicator
+                status={currentTool ? 'tool' : 'thinking'}
+                toolName={currentTool?.name}
+                toolParams={currentTool?.params}
+              />
+            )}
             <div ref={bottomRef} />
           </div>
         </div>

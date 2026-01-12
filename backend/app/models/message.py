@@ -10,6 +10,7 @@ class ChatRequest(BaseModel):
     """Request model for chat messages."""
     message: str
     session_id: Optional[str] = None
+    model: str = "claude-sonnet-4-20250514"  # Default to Sonnet 4
 
 
 class ChatResponse(BaseModel):

@@ -20,6 +20,10 @@ export function useChat() {
     setIsLoading,
     setIsTyping,
     setError,
+    updateStreamingMessage,
+    setStreamingMessage,
+    setCurrentTool,
+    selectedModel,
   } = useChatStore();
 
   const wsRef = useRef<WebSocketService | null>(null);
@@ -91,14 +95,15 @@ export function useChat() {
   const sendMessageViaAPI = useCallback(
     async (content: string, sessionId: string | null) => {
       setIsTyping(true);
+      setStreamingMessage(null); // Clear previous streaming message
 
       try {
-        let assistantContent = '';
         let responseSessionId = sessionId;
 
         for await (const chunk of api.sendMessageStream({
           message: content,
           session_id: sessionId || undefined,
+          model: selectedModel,
         })) {
           if (chunk.type === 'message_received') {
             responseSessionId = chunk.session_id || responseSessionId;
@@ -106,13 +111,30 @@ export function useChat() {
               setCurrentSessionId(responseSessionId);
             }
           } else if (chunk.type === 'text') {
-            assistantContent += chunk.content || '';
+            // Update streaming message in real-time
+            updateStreamingMessage(chunk.content || '');
+          } else if (chunk.type === 'tool_start') {
+            // Show tool execution
+            setCurrentTool({
+              name: chunk.tool_name || '',
+              params: chunk.parameters || {},
+            });
+          } else if (chunk.type === 'tool_result') {
+            // Clear tool display after execution
+            setCurrentTool(null);
           } else if (chunk.type === 'message' && chunk.message) {
+            // Final message - clear streaming and add to messages
+            setStreamingMessage(null);
+            setCurrentTool(null);
             addMessage(chunk.message as Message);
           } else if (chunk.type === 'error') {
+            setStreamingMessage(null);
+            setCurrentTool(null);
             setError(chunk.content || 'An error occurred');
           } else if (chunk.type === 'done') {
             // Done processing
+            setStreamingMessage(null);
+            setCurrentTool(null);
           }
         }
       } catch (err) {
@@ -121,6 +143,7 @@ export function useChat() {
           const response = await api.sendMessage({
             message: content,
             session_id: sessionId || undefined,
+            model: selectedModel,
           });
           addMessage(response.message);
           setCurrentSessionId(response.session_id);
@@ -130,9 +153,11 @@ export function useChat() {
       } finally {
         setIsLoading(false);
         setIsTyping(false);
+        setStreamingMessage(null);
+        setCurrentTool(null);
       }
     },
-    [addMessage, setCurrentSessionId, setError, setIsLoading, setIsTyping]
+    [addMessage, setCurrentSessionId, setError, setIsLoading, setIsTyping, updateStreamingMessage, setStreamingMessage, setCurrentTool]
   );
 
   const sendMessage = useCallback(
