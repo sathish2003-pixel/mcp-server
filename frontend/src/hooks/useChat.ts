@@ -113,6 +113,27 @@ export function useChat() {
           } else if (chunk.type === 'text') {
             // Update streaming message in real-time
             updateStreamingMessage(chunk.content || '');
+          } else if (chunk.type === 'status') {
+            // Guided agent status updates (e.g., "🧠 Analyzing your request...")
+            updateStreamingMessage(chunk.content || '');
+          } else if (chunk.type === 'plan') {
+            // Guided agent plan creation (e.g., "📝 Created 9-step plan to: ...")
+            updateStreamingMessage(chunk.content || '');
+          } else if (chunk.type === 'step_start') {
+            // Guided agent step started
+            updateStreamingMessage(`\n\n🔄 Step ${chunk.step}/${chunk.total}: ${chunk.action}...`);
+          } else if (chunk.type === 'step_complete') {
+            // Guided agent step completed
+            const status = chunk.success ? '✅ Success' : '❌ Failed';
+            updateStreamingMessage(`\n${status}: ${chunk.message || 'Step completed'}`);
+          } else if (chunk.type === 'step_retry') {
+            // Guided agent step retry
+            updateStreamingMessage(`\n⚠️ Retrying step ${chunk.step} (attempt ${chunk.retry})...`);
+          } else if (chunk.type === 'task_failed') {
+            // Guided agent task failed
+            setStreamingMessage(null);
+            setCurrentTool(null);
+            setError(`Task failed: ${chunk.reason} (${chunk.partial_completion || 'No progress'})`);
           } else if (chunk.type === 'tool_start') {
             // Show tool execution
             setCurrentTool({
@@ -138,18 +159,10 @@ export function useChat() {
           }
         }
       } catch (err) {
-        // Fallback to non-streaming API
-        try {
-          const response = await api.sendMessage({
-            message: content,
-            session_id: sessionId || undefined,
-            model: selectedModel,
-          });
-          addMessage(response.message);
-          setCurrentSessionId(response.session_id);
-        } catch (fallbackErr) {
-          setError(fallbackErr instanceof Error ? fallbackErr.message : 'Failed to send message');
-        }
+        // Don't fallback if we already received some chunks (guided execution in progress)
+        // Only fallback if streaming completely failed to start
+        console.error('Streaming error:', err);
+        setError(err instanceof Error ? err.message : 'Failed to send message');
       } finally {
         setIsLoading(false);
         setIsTyping(false);
@@ -157,7 +170,7 @@ export function useChat() {
         setCurrentTool(null);
       }
     },
-    [addMessage, setCurrentSessionId, setError, setIsLoading, setIsTyping, updateStreamingMessage, setStreamingMessage, setCurrentTool]
+    [selectedModel, addMessage, setCurrentSessionId, setError, setIsLoading, setIsTyping, updateStreamingMessage, setStreamingMessage, setCurrentTool]
   );
 
   const sendMessage = useCallback(

@@ -8,7 +8,12 @@
       ],
       "env": {},
       "description": "Browser automation with Playwright",
-      "enabled": true
+      "enabled": true,
+      "auto_snapshot": {
+        "enabled": true,
+        "tool_patterns": [],
+        "cache_duration_seconds": 5
+      }
     },
     "filesystem": {
       "command": "npx",
@@ -19,7 +24,10 @@
       ],
       "env": {},
       "description": "File system operations (read/write files)",
-      "enabled": true
+      "enabled": true,
+      "auto_snapshot": {
+        "enabled": false
+      }
     },
     "fetch": {
       "command": "npx",
@@ -29,7 +37,10 @@
       ],
       "env": {},
       "description": "HTTP fetch operations for web content",
-      "enabled": false
+      "enabled": false,
+      "auto_snapshot": {
+        "enabled": false
+      }
     },
     "github": {
       "command": "npx",
@@ -41,7 +52,10 @@
         "GITHUB_TOKEN": ""
       },
       "description": "GitHub repository operations (issues, PRs, repos)",
-      "enabled": true
+      "enabled": true,
+      "auto_snapshot": {
+        "enabled": false
+      }
     }
   }
 }

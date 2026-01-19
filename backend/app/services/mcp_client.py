@@ -27,6 +27,12 @@ class MCPServerConnection:
         self.write = None
         self.tools: List[ToolDefinition] = []
 
+        # Auto-snapshot configuration
+        auto_snapshot_config = config.get("auto_snapshot", {})
+        self.auto_snapshot_enabled = auto_snapshot_config.get("enabled", False)
+        self.auto_snapshot_patterns = auto_snapshot_config.get("tool_patterns", [])
+        self.auto_snapshot_cache_duration = auto_snapshot_config.get("cache_duration_seconds", 5)
+
 
 class MCPClientService:
     """Service for communicating with multiple MCP servers."""
@@ -38,11 +44,6 @@ class MCPClientService:
         self._config_file = Path(__file__).parent.parent.parent / "mcp_servers.json"
         # Track last snapshot time per session for auto-snapshot feature
         self._last_snapshot: Dict[str, float] = {}
-        # Browser interaction tools that require a snapshot first
-        self._interaction_tools = {
-            'browser_click', 'browser_type', 'browser_fill_form',
-            'browser_select_option', 'browser_hover', 'browser_drag'
-        }
 
     def _load_server_config(self) -> Dict[str, Any]:
         """Load server configuration from JSON file."""
@@ -214,23 +215,134 @@ class MCPClientService:
             await self.connect()
         return self.tools
 
+    def _tool_requires_snapshot(self, tool_name: str, server_id: str) -> bool:
+        """
+        Check if a tool requires an auto-snapshot before execution.
+
+        Uses hybrid approach:
+        1. If tool_patterns configured: Use those (explicit control)
+        2. If tool_patterns empty: Auto-detect based on tool schema (smart defaults)
+
+        Auto-detection looks for:
+        - Tools with "ref" or "element" parameters
+        - Tools with interaction keywords in description
+
+        Args:
+            tool_name: Name of the tool to check
+            server_id: ID of the server providing the tool
+
+        Returns:
+            True if tool requires snapshot, False otherwise
+        """
+        if server_id not in self._servers:
+            return False
+
+        connection = self._servers[server_id]
+
+        # Check if auto-snapshot is enabled for this server
+        if not connection.auto_snapshot_enabled:
+            return False
+
+        # If patterns are configured, use them (explicit control)
+        if connection.auto_snapshot_patterns:
+            import fnmatch
+            for pattern in connection.auto_snapshot_patterns:
+                if fnmatch.fnmatch(tool_name, pattern):
+                    return True
+            return False
+
+        # If no patterns configured, use auto-detection (smart defaults)
+        return self._auto_detect_snapshot_requirement(tool_name, server_id)
+
+    def _auto_detect_snapshot_requirement(self, tool_name: str, server_id: str) -> bool:
+        """
+        Auto-detect if a tool requires a snapshot based on its schema.
+
+        Detection criteria:
+        - Has "ref" or "element" parameter → Likely needs snapshot
+        - Description contains interaction keywords → Likely needs snapshot
+        - Tool name suggests interaction → Likely needs snapshot
+
+        Args:
+            tool_name: Name of the tool
+            server_id: Server providing the tool
+
+        Returns:
+            True if tool likely needs snapshot
+        """
+        connection = self._servers.get(server_id)
+        if not connection:
+            return False
+
+        # Find tool definition
+        tool_def = None
+        for tool in connection.tools:
+            if tool.name == tool_name:
+                tool_def = tool
+                break
+
+        if not tool_def:
+            return False
+
+        # Check 1: Does tool have "ref" or "element" parameter?
+        params = tool_def.parameters.get("properties", {}) if tool_def.parameters else {}
+        if "ref" in params or "element" in params:
+            logger.debug("Auto-detected snapshot need: has ref/element parameter",
+                        tool_name=tool_name)
+            return True
+
+        # Check 2: Does description mention interaction keywords?
+        description = (tool_def.description or "").lower()
+        interaction_keywords = [
+            "click", "type", "fill", "select", "hover", "drag",
+            "interact", "press", "input", "choose", "pick"
+        ]
+        if any(keyword in description for keyword in interaction_keywords):
+            logger.debug("Auto-detected snapshot need: interaction keyword in description",
+                        tool_name=tool_name,
+                        description=description[:100])
+            return True
+
+        # Check 3: Does tool name suggest interaction?
+        name_lower = tool_name.lower()
+        if any(keyword in name_lower for keyword in interaction_keywords):
+            logger.debug("Auto-detected snapshot need: interaction keyword in name",
+                        tool_name=tool_name)
+            return True
+
+        # Default: No snapshot needed
+        return False
+
     async def call_tool(self, name: str, arguments: Dict[str, Any], session_id: Optional[str] = None) -> ToolResult:
         """Execute a tool with the given arguments on the appropriate server."""
         if not self.is_connected:
             await self.connect()
 
-        # Auto-snapshot feature: If calling a browser interaction tool,
-        # check if we need to take a snapshot first
-        if name in self._interaction_tools and session_id:
+        # Find which server provides this tool
+        server_id = self._tool_to_server.get(name)
+        if not server_id:
+            return ToolResult(
+                success=False,
+                error=f"Tool '{name}' not found in any connected server"
+            )
+
+        # Auto-snapshot feature: If tool requires snapshot, check if we need one
+        if self._tool_requires_snapshot(name, server_id) and session_id:
             import time
             current_time = time.time()
             last_snapshot_time = self._last_snapshot.get(session_id, 0)
 
-            # If no snapshot in last 5 seconds, take a fresh one
-            if current_time - last_snapshot_time > 5:
+            # Get cache duration from server config
+            connection = self._servers.get(server_id)
+            cache_duration = connection.auto_snapshot_cache_duration if connection else 5
+
+            # If no snapshot in cache duration, take a fresh one
+            if current_time - last_snapshot_time > cache_duration:
                 logger.info("Auto-taking snapshot before interaction",
                           tool_name=name,
-                          session_id=session_id)
+                          session_id=session_id,
+                          server_id=server_id,
+                          cache_duration=cache_duration)
 
                 # Take snapshot first
                 snapshot_result = await self._execute_tool('browser_snapshot', {})

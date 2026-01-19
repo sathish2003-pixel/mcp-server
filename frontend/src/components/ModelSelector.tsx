@@ -135,7 +135,7 @@ export const ModelSelector: React.FC<ModelSelectorProps> = ({ selectedModel, onM
 
           <div className="max-h-96 overflow-y-auto custom-scrollbar">
             {/* Group models by provider */}
-            {['Anthropic', 'OpenAI'].map((provider) => (
+            {['Anthropic', 'OpenAI', 'Google'].map((provider) => (
               <div key={provider}>
                 <div className="px-4 py-2 bg-gray-100 dark:bg-neutral-900/50 border-b border-gray-200 dark:border-neutral-700">
                   <span className="text-xs font-bold text-gray-600 dark:text-neutral-400 uppercase tracking-wider">

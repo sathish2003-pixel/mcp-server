@@ -33,7 +33,8 @@ class ChatHandler:
             session.id,
             "Processing user message",
             user_id=user_id,
-            message_length=len(request.message)
+            message_length=len(request.message),
+            selected_model=request.model
         )
 
         # Create user message
@@ -118,6 +119,50 @@ class ChatHandler:
 
             elif chunk["type"] == "error":
                 SessionLogger.error(session.id, f"Error: {chunk.get('content')}")
+                yield chunk
+
+            elif chunk["type"] == "status":
+                SessionLogger.info(session.id, f"Status: {chunk.get('content')}")
+                yield chunk
+
+            elif chunk["type"] == "plan":
+                SessionLogger.info(session.id, f"Plan: {chunk.get('content')}")
+                yield chunk
+
+            elif chunk["type"] == "step_start":
+                SessionLogger.info(
+                    session.id,
+                    f"Step {chunk.get('step')}/{chunk.get('total')} started: {chunk.get('action')}"
+                )
+                yield chunk
+
+            elif chunk["type"] == "step_complete":
+                SessionLogger.info(
+                    session.id,
+                    f"Step {chunk.get('step')} completed: {'✅ Success' if chunk.get('success') else '❌ Failed'}",
+                    details=chunk.get('message', '')
+                )
+                yield chunk
+
+            elif chunk["type"] == "step_retry":
+                SessionLogger.warning(
+                    session.id,
+                    f"Step {chunk.get('step')} retry {chunk.get('retry')}"
+                )
+                yield chunk
+
+            elif chunk["type"] == "task_failed":
+                SessionLogger.error(
+                    session.id,
+                    f"Task failed: {chunk.get('reason')}",
+                    partial_completion=chunk.get('partial_completion', '')
+                )
+                yield chunk
+
+            elif chunk["type"] == "text":
+                # Log AI's text responses during guided execution
+                text_preview = chunk.get('content', '')[:100]
+                SessionLogger.info(session.id, f"AI: {text_preview}{'...' if len(chunk.get('content', '')) > 100 else ''}")
                 yield chunk
 
             else:
